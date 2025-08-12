@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>歌曲情緒量表</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* 讓鼠標在節點上時變為可移動圖標 */
+        #myLineChart {
+            cursor: grab;
+        }
+        #myLineChart.grabbing {
+            cursor: grabbing;
+        }
+        /* 隱藏原生箭頭 */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4 bg-gray-100 text-gray-800">
+    <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-3xl text-center">
+        <h1 class="text-3xl font-bold mb-6 text-gray-900">歌曲情緒量表</h1>
+        
+        <!-- 新增的 YouTube 影片區塊 -->
+        <div class="flex flex-col sm:flex-row justify-center items-center gap-4 mb-8">
+            <div class="w-full sm:w-1/2 overflow-hidden rounded-xl shadow-lg">
+                <!-- 影片一：範例抒情歌曲 -->
+                <!-- 請在此修改 'src' 中的影片 ID 來替換影片。例如：'https://www.youtube.com/embed/你的影片ID' -->
+                <iframe 
+                    class="w-full aspect-video" 
+                    src="https://www.youtube.com/embed/j2311FZWoFQ" 
+                    frameborder="0" 
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+                    allowfullscreen>
+                </iframe>
+            </div>
+            <div class="w-full sm:w-1/2 overflow-hidden rounded-xl shadow-lg">
+                <!-- 影片二：範例快節奏歌曲 -->
+                <!-- 請在此修改 'src' 中的影片 ID 來替換影片 -->
+                <iframe 
+                    class="w-full aspect-video" 
+                    src="https://www.youtube.com/embed/N7-G0VWqIyg" 
+                    frameborder="0" 
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+                    allowfullscreen>
+                </iframe>
+            </div>
+        </div>
+
+        <p class="text-lg text-gray-600 mb-6">點擊並上下拖曳圖表上的藍色節點來改變情緒程度。或者點擊節點來編輯事件名稱。</p>
+        <div class="relative h-96">
+            <!-- 這是 Chart.js 繪製圖表的畫布 -->
+            <canvas id="myLineChart" class="w-full h-full"></canvas>
+        </div>
+
+        <div class="mt-8">
+            <h2 class="text-2xl font-bold mb-4 text-gray-800">編輯/新增資料點</h2>
+            <div class="flex flex-col sm:flex-row justify-center items-center space-y-4 sm:space-y-0 sm:space-x-4">
+                <input type="text" id="eventInput" placeholder="輸入事件" class="w-full sm:w-auto px-4 py-2 border rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <input type="number" id="emotionInput" placeholder="情緒程度 (1-10)" min="1" max="10" step="0.1" class="w-full sm:w-auto px-4 py-2 border rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <button id="mainActionBtn" class="w-full sm:w-auto px-6 py-3 bg-blue-600 text-white font-semibold rounded-full shadow-lg hover:bg-blue-700 transition-all duration-300 transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                    新增資料點
+                </button>
+                <button id="deleteBtn" class="w-full sm:w-auto px-6 py-3 bg-red-600 text-white font-semibold rounded-full shadow-lg hover:bg-red-700 transition-all duration-300 transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 hidden">
+                    刪除資料點
+                </button>
+                <button id="cancelEditBtn" class="w-full sm:w-auto px-6 py-3 bg-gray-500 text-white font-semibold rounded-full shadow-lg hover:bg-gray-600 transition-all duration-300 transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2 hidden">
+                    取消編輯
+                </button>
+            </div>
+            <div id="errorMsg" class="mt-4 text-red-500 text-sm"></div>
+        </div>
+    </div>
+
+    <!-- 載入 Chart.js 函式庫 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        // 在視窗載入完成後執行程式碼
+        window.onload = function() {
+            // 取得畫布元素
+            const canvas = document.getElementById('myLineChart');
+            const ctx = canvas.getContext('2d');
+
+            // 初始資料
+            const initialData = {
+                labels: ['事件一', '事件二', '事件三', '事件四'],
+                datasets: [{
+                    label: '情緒程度',
+                    data: [5, 7, 3, 8], // 數值在 1 到 10 之間
+                    borderColor: 'rgb(59, 130, 246)',
+                    backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 8, // 將資料點半徑加大
+                    pointHoverRadius: 10 // 將滑鼠移到資料點上時的半徑加大
+                }]
+            };
+
+            // 建立折線圖
+            const myLineChart = new Chart(ctx, {
+                type: 'line',
+                data: initialData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                font: {
+                                    size: 14
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            min: 1,
+                            max: 10,
+                            ticks: {
+                                // 調整 Y 軸刻度標籤
+                                callback: function(value, index, ticks) {
+                                    if (value === 1) return '平和';
+                                    if (value === 10) return '強烈';
+                                    return value;
+                                }
+                            }
+                        }
+                    },
+                    // 新增事件處理，確保滑鼠在節點上時可以拖曳
+                    onHover: (e, elements) => {
+                        // 如果有找到元素，表示滑鼠在節點上
+                        if (elements.length) {
+                            e.target.style.cursor = 'grab';
+                        } else {
+                            e.target.style.cursor = 'default';
+                        }
+                    }
+                }
+            });
+
+            // 拖曳相關變數
+            let isDragging = false;
+            let draggedPointIndex = null;
+            let isEditing = false;
+            let editingPointIndex = null;
+
+            // 取得按鈕和輸入框元素
+            const mainActionBtn = document.getElementById('mainActionBtn');
+            const deleteBtn = document.getElementById('deleteBtn');
+            const cancelEditBtn = document.getElementById('cancelEditBtn');
+            const eventInput = document.getElementById('eventInput');
+            const emotionInput = document.getElementById('emotionInput');
+            const errorMsg = document.getElementById('errorMsg');
+
+            // 處理編輯模式的 UI
+            const setEditMode = (index = null) => {
+                isEditing = index !== null;
+                if (isEditing) {
+                    editingPointIndex = index;
+                    mainActionBtn.textContent = '更新資料點';
+                    cancelEditBtn.classList.remove('hidden');
+                    deleteBtn.classList.remove('hidden'); // 顯示刪除按鈕
+                    // 填充輸入框
+                    eventInput.value = myLineChart.data.labels[index];
+                    emotionInput.value = myLineChart.data.datasets[0].data[index];
+                } else {
+                    editingPointIndex = null;
+                    mainActionBtn.textContent = '新增資料點';
+                    cancelEditBtn.classList.add('hidden');
+                    deleteBtn.classList.add('hidden'); // 隱藏刪除按鈕
+                    // 清空輸入框
+                    eventInput.value = '';
+                    emotionInput.value = '';
+                }
+            };
+
+            // 滑鼠按下事件
+            canvas.addEventListener('mousedown', (e) => {
+                const points = myLineChart.getElementsAtEventForMode(e, 'nearest', { intersect: true }, true);
+                if (points.length) {
+                    isDragging = true;
+                    // 儲存被點擊的資料點索引
+                    draggedPointIndex = points[0].index;
+                    // 進入編輯模式並填充輸入框
+                    setEditMode(draggedPointIndex);
+                    // 改變滑鼠樣式
+                    canvas.classList.add('grabbing');
+                } else {
+                    // 如果點擊圖表空白處，則取消編輯模式
+                    setEditMode(null);
+                }
+            });
+
+            // 滑鼠移動事件
+            canvas.addEventListener('mousemove', (e) => {
+                // 只有在拖曳狀態下才執行
+                if (isDragging) {
+                    // 根據滑鼠的 Y 座標，換算成圖表上的數值
+                    const yValue = myLineChart.scales.y.getValueForPixel(e.offsetY);
+                    
+                    // 確保數值在圖表範圍內，並四捨五入到小數點第一位
+                    const clampedValue = Math.max(1, Math.min(10, yValue));
+                    
+                    // 更新資料點的數值
+                    myLineChart.data.datasets[0].data[draggedPointIndex] = clampedValue.toFixed(1);
+                    // 更新圖表
+                    myLineChart.update();
+                    // 更新輸入框中的數值
+                    if (isEditing) {
+                        emotionInput.value = clampedValue.toFixed(1);
+                    }
+                }
+            });
+
+            // 滑鼠放開事件
+            window.addEventListener('mouseup', () => {
+                // 停止拖曳
+                isDragging = false;
+                draggedPointIndex = null;
+                // 重設滑鼠樣式
+                canvas.classList.remove('grabbing');
+            });
+
+
+            // 主要按鈕的點擊事件監聽器
+            mainActionBtn.addEventListener('click', () => {
+                const newLabel = eventInput.value.trim();
+                const newData = parseFloat(emotionInput.value);
+
+                // 輸入驗證
+                if (!newLabel || isNaN(newData) || newData < 1 || newData > 10) {
+                    errorMsg.textContent = '請輸入有效的事件名稱和介於 1 到 10 之間的情緒數值。';
+                    return;
+                }
+                
+                errorMsg.textContent = ''; // 清除錯誤訊息
+
+                if (isEditing) {
+                    // 如果是編輯模式，則更新現有的資料點
+                    myLineChart.data.labels[editingPointIndex] = newLabel;
+                    myLineChart.data.datasets[0].data[editingPointIndex] = newData.toFixed(1);
+                } else {
+                    // 如果是新增模式，則加入新的資料點
+                    myLineChart.data.labels.push(newLabel);
+                    myLineChart.data.datasets[0].data.push(newData.toFixed(1));
+                }
+
+                // 更新圖表以顯示新的資料點
+                myLineChart.update();
+
+                // 清空輸入欄位並退出編輯模式
+                setEditMode(null);
+            });
+
+            // 「刪除」按鈕的點擊事件
+            deleteBtn.addEventListener('click', () => {
+                if (isEditing) {
+                    // 刪除選中的資料點
+                    myLineChart.data.labels.splice(editingPointIndex, 1);
+                    myLineChart.data.datasets[0].data.splice(editingPointIndex, 1);
+                    
+                    // 更新圖表
+                    myLineChart.update();
+                    
+                    // 清空輸入欄位並退出編輯模式
+                    setEditMode(null);
+                }
+            });
+
+            // 「取消編輯」按鈕的點擊事件
+            cancelEditBtn.addEventListener('click', () => {
+                setEditMode(null);
+            });
+        };
+    </script>
+</body>
+</html>
